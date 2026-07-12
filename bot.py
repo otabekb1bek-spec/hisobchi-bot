@@ -2,6 +2,8 @@ import logging
 import os
 import re
 import sqlite3
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from datetime import datetime
 from pathlib import Path
 
@@ -569,10 +571,31 @@ async def unknown(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.message.reply_text("Pastdagi menyudan foydalaning yoki /start bosing.", reply_markup=MAIN_KEYBOARD)
 
 
+
+class HealthHandler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(b"Hisobchi bot ishlayapti")
+
+    def log_message(self, format, *args):
+        return
+
+
+def start_health_server() -> None:
+    port = int(os.getenv("PORT", "10000"))
+    server = HTTPServer(("0.0.0.0", port), HealthHandler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    logger.info("Health server %s-portda ishga tushdi", port)
+
+
 def main() -> None:
     if not BOT_TOKEN or not ADMIN_ID:
         raise RuntimeError(".env faylida BOT_TOKEN va ADMIN_ID ni to‘g‘ri kiriting.")
     init_db()
+    start_health_server()
     app = Application.builder().token(BOT_TOKEN).build()
 
     add_conv = ConversationHandler(
